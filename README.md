@@ -51,3 +51,11 @@ adaptive-ipsec-overlay/
 ## Security Note
 
 Sample files under `examples/` contain lab-only placeholder secrets. Never commit real production keys or credentials.
+
+## Universal Cascade & Signed Trust Registry (`core/`)
+
+The Python control-plane core in `core/` includes the September 2026 closure:
+
+- **Universal cascade orchestration:** `universal_cascade.py`, `cascade_data_plane.py`, and extended `node_daemon.py`.
+- **Fail-closed Ed25519 Trust Registry:** `trust_registry.py` and `trust_registry_admin.py` with canonical JSON signatures, monotonic version anti-rollback, pinned accepted digest, and atomic last-valid recovery.
+- **Unit test suite:** `core/tests/` (`test_trust_registry.py`, `test_universal_cascade.py`, `test_universal_cascade_daemon.py`) and `core/run_validation.py`.

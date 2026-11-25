@@ -1,13 +1,10 @@
-# Adaptive Control-Plane Core
+# Adaptive IPsec Overlay — Protocol & Control-Plane Core (Python)
 
-Platform-independent Python core for the routed IKE control-plane and role-separated overlay daemon.
+Updated universal-cascade & signed Ed25519 trust-registry Python core:
 
-## Modules
-
-- `protocol.py` — overlay framing and routed message envelopes
-- `crypto_util.py` — cryptographic helpers for hop/session protection
-- `config.py` — node/lab configuration loader (`examples/overlay.sample.json`)
-- `ike_proxy.py` — local IKE UDP/500 & NAT-T UDP/4500 capture/injection bridge
-- `node_daemon.py` — endpoint and intermediate relay daemon (`X1`/`X2` hop forwarding)
-- `client.py` — CLI/control entrypoint for overlay session setup
-- `logging_util.py` — structured diagnostic logging
+- `node_daemon.py` — main adaptive routed overlay control-plane daemon
+- `universal_cascade.py` & `cascade_data_plane.py` — multi-hop universal cascade routing & data-plane orchestration
+- `trust_registry.py` & `trust_registry_admin.py` — fail-closed Ed25519 signed active-node trust registry with anti-rollback state & atomic recovery
+- `ike_proxy.py`, `conntrack_netlink.py`, `packet_capture.py` — IKE UDP signaling proxy and Linux netlink/capture helpers
+- `config.py`, `protocol.py`, `crypto_util.py`, `client.py`, `logging_util.py` — configuration schema, wire protocol, crypto utilities
+- `tests/` — unit tests for universal cascade (`test_universal_cascade.py`, `test_universal_cascade_daemon.py`) and signed trust registry (`test_trust_registry.py`)

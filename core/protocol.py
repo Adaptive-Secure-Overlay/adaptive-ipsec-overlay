@@ -35,8 +35,30 @@ T_PRIV_X1B_SEAL = "PRIV_X1B_SEAL"    # X1->X2 carries A locator encrypted for B
 T_PRIV_INLINE_START = "PRIV_INLINE_START"  # A->X1 carries first IKE packet before X2 is ready
 T_PRIV_INLINE_X2 = "PRIV_INLINE_X2"        # X1->X2 forwards the selected sealed A->X2 capsule
 
+# MCC cascade start selection. In the full mode the start copies carry the
+# captured IKE_SA_INIT payload up to B's overlay daemon. B selects one copy and
+# only the selected copy is injected into strongSwan, so charon does not see
+# duplicate IKE_SA_INIT attempts.
+T_MCC_START = "MCC_START"    # A->X1, DST hidden from X1
+T_MCC_X2 = "MCC_X2"          # X1->X2, opaque A-created capsule for X2
+T_MCC_OFFER = "MCC_OFFER"    # X2->B, one equivalent start/IKE copy
+T_MCC_ACCEPT = "MCC_ACCEPT"  # B->X2->X1->A, selected branch
+T_MCC_ACK = "MCC_ACK"        # hop-local acknowledgement for reliable MCC service delivery
+
+# Universal H-hop privacy cascade. Every adjacent link uses a different random
+# handle; endpoint names and payload metadata stay inside endpoint capsules.
+T_CASCADE_BUILD = "CASCADE_BUILD"
+T_CASCADE_REJECT = "CASCADE_REJECT"
+T_CASCADE_ABORT = "CASCADE_ABORT"
+T_CASCADE_PROBE = "CASCADE_PROBE"
+T_CASCADE_ACCEPT = "CASCADE_ACCEPT"
+T_CASCADE_DATA = "CASCADE_DATA"
+T_CASCADE_BACK = "CASCADE_BACK"
+T_CASCADE_CLOSE = "CASCADE_CLOSE"
+
 # local control
 T_LOCAL_CONNECT = "LOCAL_CONNECT"
+T_LOCAL_MCC_CONTROL = "LOCAL_MCC_CONTROL"
 
 # error (plaintext)
 T_ERROR = "ERROR"

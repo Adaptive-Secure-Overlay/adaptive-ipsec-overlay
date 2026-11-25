@@ -25,6 +25,8 @@ import threading
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple, TYPE_CHECKING
 
+from conntrack_netlink import delete_udp4_conntrack
+from packet_capture import parse_ethernet_ipv4_udp
 from config import (
     USERS,
     IKE_CAPTURE_BIND,
@@ -106,6 +108,39 @@ class IkeProxy:
         self.sockets = []
         self.capture_sockets: Dict[Tuple[int, Optional[str]], socket.socket] = {}
 
+
+    def _purge_redirected_udp4500_conntrack(self, pkt: CapturedIkePacket) -> bool:
+        """Remove a stateful redirect after capturing one UDP/4500 packet."""
+        if pkt.udp_port != 4500 or not pkt.dst_user_hint:
+            return False
+        destination = USERS.get(pkt.dst_user_hint)
+        dst_ip = str((destination or {}).get("ip") or "")
+        if not dst_ip:
+            return False
+        try:
+            delete_udp4_conntrack(
+                pkt.src_ip,
+                dst_ip,
+                pkt.src_port,
+                pkt.udp_port,
+            )
+        except OSError as exc:
+            self.logger.error(
+                "[IKE-PROXY] failed to purge stale UDP/4500 conntrack tuple "
+                f"{pkt.src_ip}:{pkt.src_port}->{dst_ip}:{pkt.udp_port}: {exc}"
+            )
+            return False
+        except Exception:
+            self.logger.exception(
+                "[IKE-PROXY] conntrack tuple purge failed unexpectedly"
+            )
+            return False
+        self.logger.info(
+            "[IKE-PROXY] purged captured UDP/4500 conntrack tuple "
+            f"{pkt.src_ip}:{pkt.src_port}->{dst_ip}:{pkt.udp_port}"
+        )
+        return True
+
     def start(self) -> None:
         if self.running:
             return
@@ -120,6 +155,16 @@ class IkeProxy:
             )
             t.start()
             self.threads.append(t)
+        packet_interface = os.environ.get("IKE_PROXY_PACKET_IFACE", "").strip()
+        if packet_interface:
+            t = threading.Thread(
+                target=self._packet_capture_loop,
+                args=(packet_interface,),
+                daemon=True,
+                name=f"ike-packet-capture-{packet_interface}",
+            )
+            t.start()
+            self.threads.append(t)
         default_dst_user = (
             os.environ.get("IKE_PROXY_DEFAULT_DST_USER", "").strip()
             or str(IKE_PROXY_DEFAULT_DST_USER or "").strip()
@@ -128,6 +173,7 @@ class IkeProxy:
             f"[IKE-PROXY] started capture specs={specs} "
             f"charon={IKE_CHARON_HOST}:{IKE_CHARON_PORTS} mark={hex(IKE_SOCKET_MARK)} "
             f"default_dst_user={default_dst_user or '-'}"
+            f" packet_interface={packet_interface or '-'}"
         )
 
     def stop(self) -> None:
@@ -172,12 +218,18 @@ class IkeProxy:
             if not pkt:
                 continue
 
+            purged = False
+            if pkt.udp_port == 4500:
+                purged = self._purge_redirected_udp4500_conntrack(pkt)
+
             if not is_ike_payload(pkt.udp_port, pkt.payload):
-                # ESP-in-UDP must not be redirected here. If it is, rules are wrong.
+                # This is a fallback for an ESP packet already caught by stale NAT.
+                # Proactive purge of each IKE/4500 packet normally prevents it.
+                transition = " tuple purged" if purged else " tuple not purged"
                 self.logger.warning(
                     f"[IKE-PROXY] DROP non-IKE UDP/{pkt.udp_port} len={len(pkt.payload)} "
                     f"{pkt.src_ip}:{pkt.src_port}->{pkt.dst_ip}:{pkt.dst_port}. "
-                    "Fix firewall rules so ESP/NAT-T bypasses the proxy."
+                    f"ESP/NAT-T transition:{transition}."
                 )
                 continue
 
@@ -263,6 +315,73 @@ class IkeProxy:
             except Exception:
                 self.logger.exception("[IKE-PROXY] failed to send captured IKE through overlay")
 
+    def _packet_capture_loop(self, interface: str) -> None:
+        """Capture RouterOS IKE policy-routed to the container without NAT."""
+        if not hasattr(socket, "AF_PACKET"):
+            self.logger.error("[IKE-PROXY] AF_PACKET is unavailable")
+            return
+        try:
+            sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(0x0800))
+            if interface not in ("any", "*"):
+                sock.bind((interface, 0))
+            sock.settimeout(0.5)
+            self.sockets.append(sock)
+        except OSError:
+            self.logger.exception(f"[IKE-PROXY] cannot open AF_PACKET on {interface}")
+            return
+
+        local_ip = str(USERS[self.daemon.name]["ip"])
+        self.logger.info(f"[IKE-PROXY] AF_PACKET listening interface={interface} local_ip={local_ip}")
+        while self.running:
+            try:
+                frame, _addr = sock.recvfrom(65535)
+            except socket.timeout:
+                continue
+            except OSError:
+                if self.running:
+                    self.logger.exception("[IKE-PROXY] AF_PACKET capture failed")
+                return
+
+            parsed = parse_ethernet_ipv4_udp(frame)
+            if not parsed:
+                continue
+            src_ip, src_port, dst_ip, dst_port, payload = parsed
+            if src_ip != local_ip:
+                continue
+            udp_port = dst_port if dst_port in (500, 4500) else src_port
+            if udp_port not in (500, 4500) or not is_ike_payload(udp_port, payload):
+                continue
+
+            dst_user = self.daemon.user_by_ip(dst_ip)
+            if not dst_user:
+                dst_user = (
+                    os.environ.get("IKE_PROXY_DEFAULT_DST_USER", "").strip()
+                    or str(IKE_PROXY_DEFAULT_DST_USER or "").strip()
+                )
+            if not dst_user or dst_user not in USERS or dst_user == self.daemon.name:
+                self.logger.error(
+                    f"[IKE-PROXY] AF_PACKET cannot map {dst_ip} to a remote user"
+                )
+                continue
+
+            self.logger.info(
+                f"[IKE-PROXY] AF_PACKET CAPTURE UDP/{udp_port} len={len(payload)} "
+                f"{src_ip}:{src_port}->{dst_ip}:{dst_port} dst_user={dst_user}"
+            )
+            try:
+                self.daemon.send_ike_datagram(
+                    dst_user=dst_user,
+                    ike_src_ip=src_ip,
+                    ike_src_port=src_port,
+                    ike_dst_ip=dst_ip,
+                    ike_dst_port=dst_port,
+                    payload=payload,
+                    udp_port=udp_port,
+                )
+            except Exception:
+                self.logger.exception(
+                    "[IKE-PROXY] failed to send AF_PACKET IKE through overlay"
+                )
     def _recv_captured(
         self,
         sock: socket.socket,

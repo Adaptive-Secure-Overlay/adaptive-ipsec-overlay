@@ -44,3 +44,11 @@ adaptive-ipsec-overlay/
 ## Примечание по безопасности
 
 В каталоге `examples/` приведены только тестовые лабораторные конфигурации. Не публикуйте реальные рабочие ключи и учетные данные.
+
+## Универсальный каскад и подписанный реестр доверия (`core/`)
+
+Python-ядро в `core/` обновлено до сентябрьской версии (2026):
+
+- **Универсальный каскад:** `universal_cascade.py`, `cascade_data_plane.py` и расширенный `node_daemon.py`.
+- **Подписанный Ed25519 Trust Registry (fail-closed):** `trust_registry.py` и `trust_registry_admin.py` с проверкой канонического JSON, защитой от отката версий и атомарным восстановлением.
+- **Модульные тесты:** `core/tests/` (`test_trust_registry.py`, `test_universal_cascade.py`, `test_universal_cascade_daemon.py`) и `core/run_validation.py`.
