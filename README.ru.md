@@ -1,6 +1,6 @@
 # Adaptive Secure Overlay
 
-![Adaptive Secure Overlay](assets/banner.svg)
+![Adaptive Secure Overlay](assets/banner.png)
 
 [![English version](https://img.shields.io/badge/language-English-0f172a?style=flat-square)](README.md)
 [![Русская версия](https://img.shields.io/badge/language-Русская%20версия-0369a1?style=flat-square)](README.ru.md)
