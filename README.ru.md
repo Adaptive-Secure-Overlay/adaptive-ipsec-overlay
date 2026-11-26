@@ -51,4 +51,9 @@ Python-ядро в `core/` обновлено до сентябрьской ве
 
 - **Универсальный каскад:** `universal_cascade.py`, `cascade_data_plane.py` и расширенный `node_daemon.py`.
 - **Подписанный Ed25519 Trust Registry (fail-closed):** `trust_registry.py` и `trust_registry_admin.py` с проверкой канонического JSON, защитой от отката версий и атомарным восстановлением.
-- **Модульные тесты:** `core/tests/` (`test_trust_registry.py`, `test_universal_cascade.py`, `test_universal_cascade_daemon.py`) и `core/run_validation.py`.
+- **Модульные тесты:** `core/tests/` (`test_trust_registry.py`, `test_universal_cascade.py`, `test_universal_cascade_daemon.py`, `test_nat_adapter.py`) и `core/run_validation.py`.
+
+## Адаптер Docker / Dual-NAT и правило `notrack` для `ESP-in-UDP`
+
+- **Адаптер Docker / Dual-NAT:** [`platforms/linux/docker-wan-nat/`](platforms/linux/docker-wan-nat/README.md) добавляет аутентифицированный NAT endpoint roaming и локальную raw-инъекцию `--ike-local-ip` в `charon` без изменения криптоядра.
+- **Правило `nftables` `notrack` для `ESP-in-UDP`:** [`scripts/ike_proxy_nft_apply.sh`](scripts/ike_proxy_nft_apply.sh) выводит `ESP-in-UDP` (ненулевой SPI `@th,64,32 != 0x00000000`) и 1-байтовые NAT-T keepalive (`udp length 9`) из `conntrack` в цепочке `output_raw`, чтобы перехваченные пакеты IKE/4500 не привязывали прямой ESP-трафик к локальному порту захвата за двойным NAT.

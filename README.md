@@ -58,4 +58,9 @@ The Python control-plane core in `core/` includes the September 2026 closure:
 
 - **Universal cascade orchestration:** `universal_cascade.py`, `cascade_data_plane.py`, and extended `node_daemon.py`.
 - **Fail-closed Ed25519 Trust Registry:** `trust_registry.py` and `trust_registry_admin.py` with canonical JSON signatures, monotonic version anti-rollback, pinned accepted digest, and atomic last-valid recovery.
-- **Unit test suite:** `core/tests/` (`test_trust_registry.py`, `test_universal_cascade.py`, `test_universal_cascade_daemon.py`) and `core/run_validation.py`.
+- **Unit test suite:** `core/tests/` (`test_trust_registry.py`, `test_universal_cascade.py`, `test_universal_cascade_daemon.py`, `test_nat_adapter.py`) and `core/run_validation.py`.
+
+## Live Dual-NAT Docker Adapter & `ESP-in-UDP` `notrack` Fix
+
+- **Docker / Dual-NAT adapter:** [`platforms/linux/docker-wan-nat/`](platforms/linux/docker-wan-nat/README.md) adds authenticated NAT endpoint roaming and `--ike-local-ip` raw `charon` injection without changing core cryptography.
+- **`nftables` `ESP-in-UDP` `notrack`:** [`scripts/ike_proxy_nft_apply.sh`](scripts/ike_proxy_nft_apply.sh) excludes non-zero SPI `ESP-in-UDP` (`@th,64,32 != 0x00000000`) and 1-byte NAT-T keepalives (`udp length 9`) from `conntrack` in `output_raw`, preventing stale IKE/4500 redirect entries from trapping data-plane ESP traffic behind Dual NAT.

@@ -42,6 +42,18 @@ print("add table inet ikeproxy")
 print("add chain inet ikeproxy output_raw { type filter hook output priority raw; policy accept; }")
 print("add chain inet ikeproxy output { type nat hook output priority dstnat; policy accept; }")
 print(f"add rule inet ikeproxy output_raw meta mark {mark_hex} notrack")
+for index, (name, user) in enumerate(users.items(), 1):
+    ip = user["ip"]
+    # Keep direct ESP-in-UDP (non-zero SPI) and 1-byte NAT-T keepalives
+    # out of conntrack so captured IKE/4500 redirects never pin ESP locally.
+    print(
+        "add rule inet ikeproxy output_raw "
+        f"ip daddr {ip} udp dport 4500 @th,64,32 != 0x00000000 notrack"
+    )
+    print(
+        "add rule inet ikeproxy output_raw "
+        f"ip daddr {ip} udp dport 4500 udp length 9 notrack"
+    )
 print(f"add rule inet ikeproxy output meta mark {mark_hex} return")
 
 for index, (name, user) in enumerate(users.items(), 1):

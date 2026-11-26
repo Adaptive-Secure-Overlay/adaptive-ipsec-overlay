@@ -1,0 +1,20 @@
+FROM python:3.14-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    strongswan-charon \
+    strongswan-swanctl \
+    charon-systemd \
+    nftables \
+    iproute2 \
+    iputils-ping \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir cryptography==50.0.2
+
+WORKDIR /opt/adaptive-ipsec-overlay
+COPY core /opt/adaptive-ipsec-overlay/core
+COPY scripts /opt/adaptive-ipsec-overlay/scripts
+COPY platforms/linux/docker-wan-nat /opt/adaptive-ipsec-overlay/platforms/linux/docker-wan-nat
+
+ENV PYTHONPATH=/opt/adaptive-ipsec-overlay/core
+ENTRYPOINT ["python3", "/opt/adaptive-ipsec-overlay/platforms/linux/docker-wan-nat/wan_nat_adapter.py"]

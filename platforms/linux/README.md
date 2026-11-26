@@ -9,6 +9,11 @@ intermediate node.
 - IKE UDP/500 and IKE-over-UDP/4500 capture through nftables.
 - XFRM bypass rules for overlay UDP/9000 traffic.
 - systemd template service.
+- Docker / Dual-NAT WAN adapter (`platforms/linux/docker-wan-nat/`) with authenticated NAT endpoint roaming, `--ike-local-ip` raw injection, and `ESP-in-UDP` `notrack` firewall rules.
+
+## Docker / Dual-NAT WAN Deployment
+
+For containerized multi-hop WAN deployments behind NAT, see [`docker-wan-nat/README.md`](docker-wan-nat/README.md).
 
 ## Install
 

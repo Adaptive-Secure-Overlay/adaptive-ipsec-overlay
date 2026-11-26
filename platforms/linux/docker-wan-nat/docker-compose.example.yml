@@ -1,0 +1,48 @@
+# RFC 5737 documentation-only Docker Compose template for a Dual-NAT WAN endpoint.
+# Replace 192.0.2.x / 198.51.100.x placeholders with your lab addresses and never
+# commit live keys, passwords, or production IPs.
+
+services:
+  ipsec-overlay-endpoint-a:
+    build:
+      context: ../../..
+      dockerfile: platforms/linux/docker-wan-nat/Dockerfile.example
+    container_name: adaptive-ipsec-endpoint-a
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    sysctls:
+      net.ipv4.ip_nonlocal_bind: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    environment:
+      OVERLAY_CONFIG: /etc/adaptive-ipsec-overlay/overlay.json
+      IKE_PROXY_ENABLED: "1"
+      IKE_SOCKET_MARK: "0x53"
+      PRECONNECT_ENABLED: "1"
+      IKE_MCC_ENABLED: "1"
+      IKE_MCC_ACCEPT_MODE: first
+      IKE_MCC_X1_FANOUT: "2"
+      IKE_MCC_X2_FANOUT: "2"
+      IKE_MCC_IKE_FANOUT: "1"
+    volumes:
+      - ./overlay.example.json:/etc/adaptive-ipsec-overlay/overlay.json:ro
+    networks:
+      overlay_bridge:
+        ipv4_address: 198.51.100.10
+    command:
+      - --name
+      - NodeA
+      - --ike-proxy
+      - --ike-default-dst
+      - NodeB
+      - --ike-local-ip
+      - 198.51.100.10
+
+networks:
+  overlay_bridge:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 198.51.100.0/24
+          gateway: 198.51.100.1
